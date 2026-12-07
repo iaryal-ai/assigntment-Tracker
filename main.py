@@ -1,17 +1,17 @@
 from dataclasses import dataclass
 from drafter import *
-
-set_website_title("Assigntment Tracker")
+"""
+set_website_title("Student Assignment Tracker")
 set_site_information(
     author="Ishaan Aryal",
-    description="Tracking assigmentment",
+    description="Organize classes, assignments, due dates, and grades.",
     sources="Thanks to the Drafter docs and my study group.",
     planning=["CS1 Final Project 0_ Pick a Problem.pdf", "CS1 Final Project 1_ Design (1).pdf", "cisc final llm conversation.pdf"],
     links=["https://drive.google.com/drive/folders/1d2lI9GvajqjMHn_KXzXI7G9igT_P6-Vr?usp=drive_link"]
 )
 hide_debug_information()
 set_website_framed(False)
-
+"""
 
 
 # @dataclass automatically creates useful methods such as __init__.
@@ -39,18 +39,17 @@ class State:
 
 
 def grade_letter(grade: float) -> str:
-    """Convert a percentage grade into a letter grade."""
-    if grade > 90:
+    """Convert a percentage into a standard letter grade."""
+    if grade >= 90:
         return "A"
-    elif grade > 80:
+    elif grade >= 80:
         return "B"
-    elif grade > 70:
+    elif grade >= 70:
         return "C"
-    elif grade > 60:
+    elif grade >= 60:
         return "D"
     else:
         return "F"
-
 
 
 def course_average(assignments: list[Assignment], course_name: str) -> float | None:
@@ -90,60 +89,52 @@ def assignment_description(assignment: Assignment) -> str:
 
 
 def navigation_buttons() -> list:
-    """Return spaced navigation buttons for the bottom of each page."""
+    """Show navigation in the order most students use the website."""
     return [
         Header("Navigation", level=2),
         Button("Home", "index"),
-        Button("Classes", "classes"),
-        Button("Assignments", "assignments"),
-        Button("Add Assignment", "addAssignment"),
-        Button("Grades", "grades"),
-        Button("Completed", "completed"),
-        Button("Delete Assignment", "deleteAssignment"),
+        Button("1. Classes", "classes"),
+        Button("2. Add Assignment", "addAssignment"),
+        Button("3. View Assignments", "assignments"),
+        Button("4. Grades", "grades"),
+        Button("Edit Assignments", "editAssignments"),
         Button("About", "about"),
     ]
-
 
 # @route connects each function to a page that Drafter can display.
 @route
 def index(state: State) -> Page:
-    """Show a spacious home page with descriptions of every website section."""
+    """Give new users a clear starting point and show their progress."""
     content = [
         Header("Student Assignment Tracker"),
-        "Welcome! Use this website to organize your courses and keep track "
-        "of your schoolwork.",
+        "Welcome! Keep your classes, assignments, due dates, and grades organized in one place.",
+        Header("Get Started", level=2),
+    ]
+    if len(state.classes) == 0:
+        content.append("Step 1: Add the classes you are taking. You must create a class before adding an assignment.")
+        content.append(Button("Get Started: Add Your First Class", "classes"))
+    else:
+        content.append("Your classes are ready. Follow these steps to track your work.")
+        content.append(Button("Step 1: Add an Assignment", "addAssignment"))
+        content.append(Button("Step 2: View and Complete Assignments", "assignments"))
+        content.append(Button("Step 3: Review Your Grades", "grades"))
+    content.extend([
         Header("Your Progress", level=2),
         "Assignments completed: " + str(state.completed_amount),
         "Classes added: " + str(len(state.classes)),
         "Assignments created: " + str(len(state.assignments)),
-        Header("Manage Your Courses", level=2),
-        "View/edit your classes:",
-        Button("Go to Classes", "classes"),
-        Header("Manage Your Assignments", level=2),
-        "Assignments:",
-        Button("View Assignments", "assignments"),
-        "Add Assignment:",
-        Button("Add an Assignment", "addAssignment"),
-        Header("Review Your Work", level=2),
-        "Grades:",
-        Button("View Grades", "grades"),
-        "Completed assigments:",
-        Button("View Completed Work", "completed"),
         Header("Other Tools", level=2),
-        "Delete Assignment: ",
-        Button("Delete an Assignment", "deleteAssignment"),
-        "About: ",
-        Button("About This Website", "about"),
-    ]
+        Button("Edit or Delete Assignments", "editAssignments"),
+        Button("How to Use This Website", "about"),
+    ])
     return Page(state, content)
-
 
 @route
 def classes(state: State) -> Page:
     """Show the class form first, followed by one class name per line."""
     content = [
         Header("Your Classes"),
-        "Add a class using the textbox below.",
+        "Start here! You must add at least one class before creating an assignment.",
         "New class name:",
         TextBox("course_name"),
         Button("Add Class", "addClass"),
@@ -159,6 +150,9 @@ def classes(state: State) -> Page:
         for course_name in state.classes:
             content.append(course_name + ",")
             content.append(LineBreak())
+
+    if len(state.classes) > 0:
+        content.append(Button("Next: Add an Assignment", "addAssignment"))
 
     content.extend(navigation_buttons())
     return Page(state, content)
@@ -210,18 +204,20 @@ def assignments(state: State) -> Page:
                     assignment = state.assignments[position]
 
                     if assignment.course == course_name:
-                        content.append(assignment_description(assignment))
-                        content.append(LineBreak())
-
                         if assignment.completed == False:
-                            content.append(
+                            content.append(Row(
+                                assignment_description(assignment),
                                 Button(
-                                    "Mark Complete",
+                                    "Complete",
                                     "completeAssignment",
                                     {"position": position},
-                                )
-                            )
-                        elif assignment.grade is None:
+                                ),
+                            ))
+                        else:
+                            content.append(assignment_description(assignment))
+                        content.append(LineBreak())
+
+                        if assignment.completed == True and assignment.grade is None:
                             content.append("Enter the grade you received:")
                             content.append(LineBreak())
                             content.append(TextBox("grade", 0.0, "number"))
@@ -247,13 +243,13 @@ def addAssignment(state: State) -> Page:
     """Show the form used to create an assignment without entering a grade."""
     content = [
         Header("Add an Assignment"),
-        "Enter the assignment name, choose its course, and add its due date.",
-        "You will enter the grade later, after marking the assignment complete.",
+        "Step 2: Enter the assignment name, choose its class, and add its due date.",
+        "After you finish the work, go to View Assignments and mark it complete. You can then enter its grade.",
     ]
 
     if len(state.classes) == 0:
-        content.append("You need to add a class before creating an assignment.")
-        content.append(Button("Go to Classes", "classes"))
+        content.append("Start by creating a class. Then return here to add your assignment.")
+        content.append(Button("Step 1: Go to Classes", "classes"))
     else:
         content.extend([
             "Assignment name:",
@@ -387,63 +383,97 @@ def grades(state: State) -> Page:
     return Page(state, content)
 
 
-@route
-def completed(state: State) -> Page:
-    """Show completed assignments, with each assignment on its own line."""
-    content = [
-        Header("Completed Assignments"),
-        "Total completed: " + str(state.completed_amount),
-        "You can enter a grade for completed work from the Assignments page.",
-        LineBreak(),
-    ]
-
-    if len(state.completed) == 0:
-        content.append("You have not completed any assignments yet.")
-    else:
-        for assignment in state.completed:
-            content.append(assignment_description(assignment))
-            content.append(LineBreak())
-
-    content.extend(navigation_buttons())
-    return Page(state, content)
-
 
 @route
-def deleteAssignment(state: State) -> Page:
-    """List assignments and ask for confirmation before deleting one."""
+def editAssignments(state: State) -> Page:
+    """Let users choose an assignment to edit or delete."""
     content = [
-        Header("Delete an Assignment"),
-        "Choose an assignment below. You will be asked to confirm before "
-        "it is permanently deleted.",
+        Header("Edit Assignments"),
+        "Choose an assignment to update its name, class, or due date. You can also delete assignments here.",
         LineBreak(),
     ]
-
     if len(state.assignments) == 0:
-        content.append("There are no assignments to delete.")
+        content.append("There are no assignments to edit yet.")
+        content.append(Button("Add an Assignment", "addAssignment"))
     else:
+        choices = []
         for position in range(len(state.assignments)):
             assignment = state.assignments[position]
+            choices.append(str(position) + " | " + assignment.course + " | " + assignment.name)
+        content.append("Select an assignment:")
+        content.append(SelectBox("assignment_choice", choices))
+        content.append(Button("Edit Selected Assignment", "editAssignmentForm"))
+        for position in range(len(state.assignments)):
+            assignment = state.assignments[position]
+            content.append(LineBreak())
             content.append(assignment_description(assignment))
             content.append(LineBreak())
-            content.append(
-                Button(
-                    "Delete This Assignment",
-                    "confirmDelete",
-                    {"position": position},
-                )
-            )
+            content.append(Button("Delete This Assignment", "confirmDelete", {"position": position}))
             content.append(LineBreak())
-            content.append(LineBreak())
-
     content.extend(navigation_buttons())
     return Page(state, content)
 
+
+@route
+def editAssignmentForm(state: State, assignment_choice: str) -> Page:
+    """Display the selected assignment details in an editable form."""
+    try:
+        position = int(assignment_choice.split(" | ")[0])
+    except (ValueError, IndexError):
+        return editAssignments(state)
+    if position < 0 or position >= len(state.assignments):
+        return editAssignments(state)
+    assignment = state.assignments[position]
+    return Page(state, [
+        Header("Update Assignment"),
+        "Change the information below. Any grade and completion status will be kept.",
+        "Assignment name:",
+        TextBox("assignment_name", assignment.name),
+        "Class:",
+        SelectBox("course", state.classes),
+        "Due date:",
+        TextBox("due_date", assignment.due_date),
+        Button("Save Changes", "updateAssignment", {"position": position}),
+        Button("Cancel", "editAssignments"),
+    ] + navigation_buttons())
+
+
+@route
+def updateAssignment(state: State, position: int, assignment_name: str, course: str, due_date: str) -> Page:
+    """Save edits while preserving the assignment's grade and completion status."""
+    if position < 0 or position >= len(state.assignments):
+        return editAssignments(state)
+    cleaned_name = assignment_name.strip()
+    cleaned_date = due_date.strip()
+    if cleaned_name == "" or cleaned_date == "":
+        return Page(state, [
+            Header("Assignment Not Updated"),
+            "The assignment name and due date cannot be blank.",
+            Button("Try Again", "editAssignments"),
+        ])
+    if course not in state.classes:
+        return Page(state, [
+            Header("Invalid Class"),
+            "Please select a class from your class list.",
+            Button("Try Again", "editAssignments"),
+        ])
+    assignment = state.assignments[position]
+    assignment.name = cleaned_name
+    assignment.course = course
+    assignment.due_date = cleaned_date
+    return Page(state, [
+        Header("Assignment Updated"),
+        "Your changes have been saved.",
+        assignment_description(assignment),
+        Button("Return to Edit Assignments", "editAssignments"),
+        Button("View Assignments", "assignments"),
+    ])
 
 @route
 def confirmDelete(state: State, position: int) -> Page:
     """Ask the user to confirm the selected assignment deletion."""
     if position < 0 or position >= len(state.assignments):
-        return deleteAssignment(state)
+        return editAssignments(state)
 
     assignment = state.assignments[position]
     return Page(state, [
@@ -457,7 +487,7 @@ def confirmDelete(state: State, position: int) -> Page:
             "removeAssignment",
             {"position": position},
         ),
-        Button("No, Go Back", "deleteAssignment"),
+        Button("No, Go Back", "editAssignments"),
     ])
 
 
@@ -472,30 +502,27 @@ def removeAssignment(state: State, position: int) -> Page:
                 state.completed.remove(assignment)
             state.completed_amount = state.completed_amount - 1
 
-    return deleteAssignment(state)
+    return editAssignments(state)
 
 
 @route
 def about(state: State) -> Page:
-    """Explain how to use the assignment tracker in a numbered list."""
+    """Explain the intended workflow in clear, ordered steps."""
     return Page(state, [
         Header("About This Website"),
-        # NumberedList displays each instruction with an aligned number.
         NumberedList([
-            "Open Classes and add the courses you are taking.",
-            "Open Add Assignment to enter an assignment name, course, "
-            "and due date.",
-            "Open Assignments to see your work organized by course.",
+            "Start on the Home page. If you have no classes, choose Get Started.",
+            "Open Classes and add each course you are taking. You must add a class before creating an assignment.",
+            "Open Add Assignment. Enter the assignment name, choose its class, and enter the due date.",
+            "Open Assignments to see your work grouped by class.",
             "When you finish an assignment, click Mark Complete.",
-            "Enter the percentage grade in the Assignments page and "
-            "click Save Grade.",
-            "Open Grades to review the grades you have entered.",
-            "Open Completed to review finished assignments.",
-            "Open Delete Assignment to remove an assignment.",
+            "After marking it complete, enter your percentage grade and click Save Grade.",
+            "Open Grades to review assignment grades and course averages.",
+            "Open Edit Assignments to change an assignment's name, class, or due date, or to delete it.",
         ]),
-        "link to repository: https://github.com/iaryal-ai/assigntment-Tracker.",
+        "Repository: https://github.com/iaryal-ai/assigntment-Tracker",
         Button("Back Home", "index"),
-    ])
+    ] + navigation_buttons())
 
 
 def run_tests() -> None:
@@ -506,14 +533,17 @@ def run_tests() -> None:
     # Test letter-grade boundaries and representative percentages.
     assert_equal(grade_letter(95), "A")
     assert_equal(grade_letter(91), "A")
-    assert_equal(grade_letter(90), "B")
+    assert_equal(grade_letter(90), "A")
     assert_equal(grade_letter(85), "B")
-    assert_equal(grade_letter(80), "C")
+    assert_equal(grade_letter(80), "B")
     assert_equal(grade_letter(75), "C")
-    assert_equal(grade_letter(70), "D")
+    assert_equal(grade_letter(70), "C")
     assert_equal(grade_letter(65), "D")
-    assert_equal(grade_letter(60), "F")
+    assert_equal(grade_letter(60), "D")
     assert_equal(grade_letter(50), "F")
+    assert_equal(grade_letter(89.9), "B")
+    assert_equal(grade_letter(79.9), "C")
+    assert_equal(grade_letter(69.9), "D")
 
     # Test the course-average helper, including assignments without grades.
     average_assignments = [
